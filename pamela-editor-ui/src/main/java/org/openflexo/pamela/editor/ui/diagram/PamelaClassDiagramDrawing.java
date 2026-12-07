@@ -1778,6 +1778,25 @@ public class PamelaClassDiagramDrawing extends DrawingImpl<PamelaClassDiagram> {
     }
 
     /**
+     * Resolves the {@link EntityView} enclosing a node — the node's own drawable if it is an
+     * {@code EntityView} (the container), otherwise the first ancestor whose drawable is one
+     * (an entity box is a container with nested header/icon/compartment/row child shapes, see
+     * {@code diana-analysis.md §21}). Returns {@code null} if the node belongs to no entity box
+     * (e.g. a connector or the drawing background). Used by the draw-link gesture to map a
+     * connector endpoint back to its box (see {@code diagram-link-drawing-design.md §3.1}).
+     */
+    public EntityView entityViewFor(DrawingTreeNode<?, ?> node) {
+        DrawingTreeNode<?, ?> current = node;
+        while (current != null) {
+            if (current.getDrawable() instanceof EntityView) {
+                return (EntityView) current.getDrawable();
+            }
+            current = current.getParentNode();
+        }
+        return null;
+    }
+
+    /**
      * The ordered list of contextual-menu target facets for a right-clicked node
      * (see {@code ui-design.md §18.4}): for an entity box, the resolved entity (so
      * the diagram offers the same actions as the browser) <em>then</em> the
