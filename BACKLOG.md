@@ -27,13 +27,17 @@ the 2.99 release, and had no installer, no application icon at the sizes a platf
 - Workflow `.github/workflows/installers.yml`, copied from formod's: .deb, .rpm and the portable archive on Linux, .dmg on macOS,
   .exe on Windows, attached to the run. Not signed.
 - The user manual is in `docs/user-manual.md`; the README says how to build, run and package.
+- GitHub: the default branch of the repository is now `2.0` (was `master`), so that the workflow can be dispatched and scheduled.
+- Jenkins: job `pamela-editor-2.0--PUBLISH` in the view `pamela-editor`, cloned from `formod-packaging-3.0--PUBLISH`: the same script
+  of openflexo-packaging with `REPO=openflexo-team/pamela-editor`, `BRANCH=2.0`, root `~/downloads/PamelaEditor`; manual, `dryRun` checked
+  by default. The daily job `pamela-editor-2.0` (same view, copied from `diana-1.7` and triggered by it) runs the tests and publishes
+  the jars to Artifactory.
+- First publication done (2026-12-07): PUBLISH #1 dry run then #2, workflow run 47845922306, in
+  `downloads.openflexo.org/PamelaEditor/2.0-SNAPSHOT/2026-12-07/{Linux,Mac,Windows}` (.deb, .rpm, portable archive, .dmg, .exe).
 
 **Left.**
-- GitHub: the default branch of the repository is `master` (2024); a workflow can only be dispatched or scheduled from the default
-  branch, so it must become `2.0`.
-- Publication to the download server: a Jenkins job `pamela-editor-2.0--PUBLISH`, cloned from `formod-packaging-3.0--PUBLISH`
-  (`REPO=openflexo-team/pamela-editor`, branch `2.0`, its own directory on the server).
-- Validate the Linux and Windows installers from a first run of the workflow.
+- A link to the installers on the website (download page).
+- Validate the Linux and Windows installers.
 
 **Done when** the installers of the three platforms are built by the workflow, install and launch, open a PAMELA project, and are
 published on the download server.
