@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Panel dataClassName="org.openflexo.pamela.editor.ui.action.DrawLinkAction"
+       controllerClassName="org.openflexo.gina.controller.FIBController"
+       layout="border" name="DrawLinkForm" border="empty" width="400" height="80">
+
+  <Label name="header" data="data.linkSummary" localize="false"
+         align="center" font="SansSerif,1,14"
+         constraints="border(location=north)" />
+
+  <Label name="explanation" label="draw_inheritance_explanation" localize="true"
+         align="center" font="SansSerif,2,11"
+         constraints="border(location=center)" />
+
+  <LocalizedDictionary>
+    <Localized key="draw_inheritance_explanation" lang="English"
+               value="An inheritance link (extends) will be added." />
+    <Localized key="draw_inheritance_explanation" lang="French"
+               value="Un lien d'héritage (extends) sera ajouté." />
+    <Localized key="draw_inheritance_explanation" lang="Dutch"
+               value="Er wordt een overervingslink (extends) toegevoegd." />
+  </LocalizedDictionary>
+</Panel>

@@ -28,6 +28,7 @@ import java.util.Set;
 import java.util.logging.Logger;
 
 import javax.swing.JButton;
+import javax.swing.JToggleButton;
 import javax.swing.JComponent;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
@@ -72,6 +73,8 @@ import org.openflexo.pamela.editor.ui.action.AddAsRootTypeAction;
 import org.openflexo.pamela.editor.ui.action.AddSourceFolderAction;
 import org.openflexo.pamela.editor.ui.action.AutoAnnotateXmlAction;
 import org.openflexo.pamela.editor.ui.action.RenameMetaModelAction;
+import org.openflexo.pamela.editor.ui.action.DrawLinkAction;
+import org.openflexo.pamela.editor.ui.action.DrawnLink;
 import org.openflexo.pamela.editor.ui.action.DeclareAsAdderAction;
 import org.openflexo.pamela.editor.ui.action.DeclareAsFinderAction;
 import org.openflexo.pamela.editor.ui.action.DeclareAsInitializerAction;
@@ -253,6 +256,8 @@ public class PamelaEditorApplication implements org.openflexo.toolbox.HasPropert
     private final JDianaLayoutWidget layoutWidget;
     final JDianaDialogInspectors inspectors;
     private final JPanel toolbarPanel;
+    /** Toggle that arms the "draw a link" mode on the active diagram (Lot 1: inheritance). */
+    private final JToggleButton drawLinkButton;
 
     // -------------------------------------------------------------------------
     // Left column
@@ -656,7 +661,24 @@ public class PamelaEditorApplication implements org.openflexo.toolbox.HasPropert
         layoutWidget  = toolFactory.makeDianaLayoutWidget();
         inspectors    = toolFactory.makeDianaDialogInspectors();
 
+        // "Draw link" toggle: arms the diagram's draw-connector tool; tracing sub → super adds
+        // an inheritance link (diagram-link-drawing-design.md). Reverts automatically after one
+        // link (the editor's draw-mode-ended callback untoggles it).
+        drawLinkButton = new JToggleButton(
+                PAMELA_EDITOR_LOCALIZATION.localizedForKey("draw_link_tool"));
+        drawLinkButton.setToolTipText(
+                PAMELA_EDITOR_LOCALIZATION.localizedForKey("draw_link_tool"));
+        drawLinkButton.addActionListener(e -> {
+            PamelaClassDiagramEditor editor = getActiveDiagramEditor();
+            if (editor != null) {
+                editor.setDrawLinkMode(drawLinkButton.isSelected());
+            } else {
+                drawLinkButton.setSelected(false);
+            }
+        });
+
         toolbarPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        toolbarPanel.add(drawLinkButton);
         toolbarPanel.add(layoutWidget.getComponent());
         toolbarPanel.add(scaleSelector.getComponent());
         toolbarPanel.setVisible(false); // hidden until a diagram view is active
@@ -2723,9 +2745,23 @@ public class PamelaEditorApplication implements org.openflexo.toolbox.HasPropert
             // Right-click on a diagram element opens the same shared contextual menu
             // as the browsers (ui-design.md §18.4).
             editor.setContextualMenuHandler(this::showContextualMenuFor);
+            // Drawing a connector between two boxes creates a model link (Lot 1: inheritance),
+            // see diagram-link-drawing-design.md. The draw-mode-ended callback untoggles the
+            // toolbar button when a gesture completes (even onto empty canvas).
+            editor.setLinkDrawnHandler(this::onLinkDrawn);
+            editor.setDrawModeEndedCallback(() -> drawLinkButton.setSelected(false));
             return view;
         }
         return null;
+    }
+
+    /**
+     * Turns a link drawn on the diagram (sub → super) into a model mutation, reusing the
+     * standard model-editing action lifecycle (dialog + rebuild). See
+     * {@code diagram-link-drawing-design.md §4}.
+     */
+    private void onLinkDrawn(SourceModelEntity source, SourceModelEntity target) {
+        new DrawLinkAction().perform(new DrawnLink(source, target), this);
     }
 
     /** Returns a short display title for a model element. */
@@ -2787,6 +2823,9 @@ public class PamelaEditorApplication implements org.openflexo.toolbox.HasPropert
         scaleSelector.attachToEditor(editor.getDianaEditor());
         layoutWidget.attachToEditor(editor.getDianaEditor());
         inspectors.attachToEditor(editor.getDianaEditor());
+        // Draw-link mode never leaks across views: start in selection mode.
+        drawLinkButton.setSelected(false);
+        editor.setDrawLinkMode(false);
         toolbarPanel.setVisible(true);
         toolbarPanel.revalidate();
     }
@@ -2801,6 +2840,7 @@ public class PamelaEditorApplication implements org.openflexo.toolbox.HasPropert
         // last editor is harmless (it is not visible and cannot be interacted with).
         try { scaleSelector.attachToEditor(null); } catch (Exception ignored) {}
         try { layoutWidget.attachToEditor(null); }  catch (Exception ignored) {}
+        drawLinkButton.setSelected(false);
         toolbarPanel.setVisible(false);
     }
 
@@ -3448,6 +3488,9 @@ public class PamelaEditorApplication implements org.openflexo.toolbox.HasPropert
         }
         if (element instanceof PromotableMethod) {
             return getProjectForElement(((PromotableMethod) element).getEntity());
+        }
+        if (element instanceof DrawnLink) {
+            return getProjectForElement(((DrawnLink) element).getSource());
         }
         if (element instanceof PamelaClassDiagram) {
             for (PamelaProject s : projects) {

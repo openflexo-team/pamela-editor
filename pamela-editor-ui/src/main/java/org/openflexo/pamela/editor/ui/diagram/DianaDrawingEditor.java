@@ -6,7 +6,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Logger;
 
+import org.openflexo.diana.ConnectorGraphicalRepresentation;
 import org.openflexo.diana.Drawing.DrawingTreeNode;
+import org.openflexo.diana.Drawing.ShapeNode;
+import org.openflexo.diana.control.DianaInteractiveEditor.EditorTool;
+import org.openflexo.diana.control.actions.DrawConnectorAction;
 import org.openflexo.diana.swing.JDianaInteractiveEditor;
 import org.openflexo.diana.swing.control.SwingToolFactory;
 import org.openflexo.diana.swing.control.tools.DianaViewDropListener;
@@ -47,6 +51,19 @@ public class DianaDrawingEditor extends JDianaInteractiveEditor<PamelaClassDiagr
     private ContextualMenuHandler contextualMenuHandler;
 
     /**
+     * Callback invoked when the user draws a connector between two entity boxes (see
+     * {@code diagram-link-drawing-design.md §3}). The application turns it into a model
+     * mutation (an inheritance or association link). {@code null} = drawing is inert.
+     */
+    private LinkDrawnHandler linkDrawnHandler;
+
+    /**
+     * Invoked whenever a draw-connector gesture ends (the tool reverts to selection), whether
+     * or not it produced a valid link. Lets the toolbar's <em>Draw link</em> toggle resync.
+     */
+    private Runnable drawModeEndedCallback;
+
+    /**
      * Receives the diagram's current selection as a {@code (lead, selection)} pair
      * (see {@code ui-design.md §18.2}, multi-selection extension).
      */
@@ -64,10 +81,74 @@ public class DianaDrawingEditor extends JDianaInteractiveEditor<PamelaClassDiagr
         void show(List<Object> facets, Component invoker, int x, int y);
     }
 
+    /**
+     * Receives a link drawn on the diagram as its two resolved endpoint entities
+     * {@code (source, target)} — for an inheritance link, {@code source} is the sub-entity and
+     * {@code target} the super-entity ({@code diagram-link-drawing-design.md §3}, D3).
+     */
+    @FunctionalInterface
+    public interface LinkDrawnHandler {
+        void linkDrawn(SourceModelEntity source, SourceModelEntity target);
+    }
+
     public DianaDrawingEditor(PamelaClassDiagramDrawing drawing,
                               PamelaClassDiagramFactory factory,
                               SwingToolFactory toolFactory) {
         super(drawing, factory, toolFactory);
+
+        // When the user draws a connector (in DrawConnectorTool mode), resolve both endpoint
+        // boxes to their entities and forward them to the application, which turns the gesture
+        // into a model mutation (diagram-link-drawing-design.md §3.2). The drawing is never
+        // mutated directly here — the mutation + rebuild re-derive the computed connector.
+        setDrawConnectorAction(new DrawConnectorAction() {
+            @Override
+            public void performedDrawNewConnector(ConnectorGraphicalRepresentation gr,
+                    ShapeNode<?> startNode, ShapeNode<?> endNode) {
+                onConnectorDrawn(startNode, endNode);
+            }
+        });
+    }
+
+    /** Sets the link-drawn callback (see {@link #linkDrawnHandler}). */
+    public void setLinkDrawnHandler(LinkDrawnHandler handler) {
+        this.linkDrawnHandler = handler;
+    }
+
+    /** Sets the callback fired when a draw gesture ends (see {@link #drawModeEndedCallback}). */
+    public void setDrawModeEndedCallback(Runnable callback) {
+        this.drawModeEndedCallback = callback;
+    }
+
+    /**
+     * Resolves a drawn connector's endpoints to their entities and forwards them to
+     * {@link #linkDrawnHandler}, then reverts to the selection tool so a single link is drawn
+     * per activation. A no-op (logged) if either endpoint does not resolve to a real entity box
+     * or both endpoints are the same entity (self-link — deferred, see §8 Q3).
+     */
+    private void onConnectorDrawn(ShapeNode<?> startNode, ShapeNode<?> endNode) {
+        setCurrentTool(EditorTool.SelectionTool);
+        try {
+            if (linkDrawnHandler == null) {
+                return;
+            }
+            EntityView startView = getDrawing().entityViewFor(startNode);
+            EntityView endView = getDrawing().entityViewFor(endNode);
+            SourceModelEntity source = startView != null ? startView.getEntity() : null;
+            SourceModelEntity target = endView != null ? endView.getEntity() : null;
+            if (source == null || target == null) {
+                logger.fine("Link ignored: an endpoint does not resolve to an entity box");
+                return;
+            }
+            if (source == target) {
+                logger.fine("Link ignored: self-link is not supported yet");
+                return;
+            }
+            linkDrawnHandler.linkDrawn(source, target);
+        } finally {
+            if (drawModeEndedCallback != null) {
+                drawModeEndedCallback.run();
+            }
+        }
     }
 
     /** Sets the selection callback (see {@link #selectionListener}). */

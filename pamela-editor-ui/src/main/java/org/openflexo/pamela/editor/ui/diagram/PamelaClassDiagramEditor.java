@@ -326,6 +326,23 @@ public class PamelaClassDiagramEditor {
         getDianaEditor().setContextualMenuHandler(handler);
     }
 
+    /** Wires the draw-link gesture to the application (see {@code diagram-link-drawing-design.md}). */
+    public void setLinkDrawnHandler(DianaDrawingEditor.LinkDrawnHandler handler) {
+        getDianaEditor().setLinkDrawnHandler(handler);
+    }
+
+    /** Wires the callback fired when a draw gesture ends (to resync the toolbar toggle). */
+    public void setDrawModeEndedCallback(Runnable callback) {
+        getDianaEditor().setDrawModeEndedCallback(callback);
+    }
+
+    /** Switches the diagram between the selection tool and the draw-connector tool. */
+    public void setDrawLinkMode(boolean drawing) {
+        getDianaEditor().setCurrentTool(drawing
+                ? org.openflexo.diana.control.DianaInteractiveEditor.EditorTool.DrawConnectorTool
+                : org.openflexo.diana.control.DianaInteractiveEditor.EditorTool.SelectionTool);
+    }
+
     /** The tab title shown in the central pane. */
     public String getTitle() {
         String name = diagram.getName();
