@@ -1,0 +1,53 @@
+# Builds the native installers of the PAMELA Editor with jpackage.
+# jpackage cannot cross-build: each installer is produced on a runner of its own operating system.
+# Run it by hand (Actions tab, "Run workflow"); the installers are attached to the run.
+name: Installers
+
+on:
+  # every Monday at 02:00 UTC; a scheduled run starts from the default branch, so the branch to build is asked for
+  # explicitly below. The weekly artifacts are kept 7 days
+  schedule:
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+
+jobs:
+  installers:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'schedule' && '2.0' || github.ref }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Linux: .deb, macOS: .dmg, Windows: .exe (WiX is installed on the runner). Not signed.
+      - name: Build the installer
+        shell: bash
+        run: ./gradlew :pamela-editor-ui:jpackage
+
+      # Linux also gets a .rpm (the .deb above is the default type) and the portable archive
+      # (jars in lib/, start script in bin/; it needs a Java 17 or later on the machine)
+      - name: Build the .rpm and the portable archive
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y rpm
+          ./gradlew -Pjpackage.type=rpm :pamela-editor-ui:jpackage
+          ./gradlew :pamela-editor-ui:distTar
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ runner.os }}
+          path: |
+            pamela-editor-ui/build/jpackage/dist/*/*
+            pamela-editor-ui/build/distributions/*.tar.gz
+          retention-days: ${{ github.event_name == 'schedule' && 7 || 90 }}
+          if-no-files-found: error

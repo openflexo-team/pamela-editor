@@ -39,7 +39,7 @@
 
 package org.openflexo.pamela.editor.ui;
 
-import java.awt.Image;
+import java.awt.Taskbar;
 import java.util.logging.Level;
 
 import javax.swing.SwingUtilities;
@@ -80,31 +80,11 @@ public class LaunchPamelaEditor {
 			e.printStackTrace();
 		}
 		
-		try {
-			Class<?> eawtApplication = Class.forName("com.apple.eawt.Application");
-			/*Class<?> quitHandler = findHandlerClass("QuitHandler");
-			Class<?> aboutHandler = findHandlerClass("AboutHandler");
-			Class<?> openFilesHandler = findHandlerClass("OpenFilesHandler");
-			Class<?> preferencesHandler = findHandlerClass("PreferencesHandler");
-			Object proxy = Proxy.newProxyInstance(PlatformHookOsx.class.getClassLoader(),
-					new Class<?>[] { quitHandler, aboutHandler, openFilesHandler, preferencesHandler }, this);*/
-			Object appli = eawtApplication.getConstructor((Class[]) null).newInstance((Object[]) null);
-			/*if (ToolBox.getJavaVersion() >= 9) {
-				setHandlers(Desktop.class, quitHandler, aboutHandler, openFilesHandler, preferencesHandler, proxy, Desktop.getDesktop());
-			}
-			else {
-				setHandlers(eawtApplication, quitHandler, aboutHandler, openFilesHandler, preferencesHandler, proxy, appli);
-				// this method has been deprecated, but without replacement. To remove with Java 9 migration
-				eawtApplication.getDeclaredMethod("setEnabledPreferencesMenu", boolean.class).invoke(appli, Boolean.TRUE);
-			}*/
-			// setup the dock icon. It is automatically set with application bundle and Web start but we need
-			// to do it manually if run with `java -jar``
-			eawtApplication.getDeclaredMethod("setDockIconImage", Image.class).invoke(appli, PamelaEditorIconLibrary.APPLICATION_ICON.getImage());
-			// enable full screen
-			//enableOSXFullscreen(FlexoFrame.getActiveFrame());
-		} catch (ReflectiveOperationException | SecurityException | IllegalArgumentException ex) {
-			// We'll just ignore this for now. The user will still be able to close Openflexo by closing all its windows.
-			System.err.println("Failed to register with OSX: " + ex);
+		// The dock / task bar icon. An installed application gets it from its bundle; this covers a launch from the
+		// sources or from the portable archive (java -cp ...).
+		if (Taskbar.isTaskbarSupported() && Taskbar.getTaskbar().isSupported(Taskbar.Feature.ICON_IMAGE)
+				&& PamelaEditorIconLibrary.APPLICATION_ICON_LARGE != null) {
+			Taskbar.getTaskbar().setIconImage(PamelaEditorIconLibrary.APPLICATION_ICON_LARGE.getImage());
 		}
 
 		// StringEncoder.getDefaultInstance()._addConverter(DataBinding.CONVERTER);

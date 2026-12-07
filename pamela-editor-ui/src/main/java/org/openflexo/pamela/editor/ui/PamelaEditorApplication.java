@@ -613,6 +613,7 @@ public class PamelaEditorApplication implements org.openflexo.toolbox.HasPropert
 
         // --- Frame ---
         frame = new JFrame("PAMELA Editor");
+        frame.setIconImages(PamelaEditorIconLibrary.APPLICATION_ICON_IMAGES);
         frame.setBounds(PamelaEditorPreferences.getFrameBounds());
         new ComponentBoundSaver(frame) {
             @Override
